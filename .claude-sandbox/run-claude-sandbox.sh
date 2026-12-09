@@ -36,7 +36,8 @@
 #   SANDBOX_CPUS                CPU limit
 #   SANDBOX_MEMORY              Memory limit
 #   SANDBOX_AUDIT_LOG           Enable audit logging (true/false)
-#   SANDBOX_ENV_EXTRA           Additional environment variables
+#   SANDBOX_ENV_EXTRA           Extra variables: KEY1=VALUE1,KEY2=VALUE2
+#   SANDBOX_EXPOSE_SECRETS      true = do not mask secret files (.env, keys)
 #   SANDBOX_EXTENDED            Use the extended image/Dockerfile (true/false)
 #   SANDBOX_REGISTRY_IMAGE      Registry image repository to pull
 #   SANDBOX_REGISTRY_TAG        Registry tag to pull (default: latest)
@@ -62,11 +63,21 @@ done
 PROJECT_DIR="${PROJECT_DIR_ARG:-.}"
 PROJECT_DIR="$(cd "${PROJECT_DIR}" && pwd)"
 
-# Load default configuration
-if [[ -f "${SCRIPT_DIR}/config-defaults.env" ]]; then
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/config-defaults.env"
-fi
+# Load default configuration. [nightshift patch] Values already set in the
+# environment win: the file only fills in what is unset. Upstream sourced it
+# afterwards, so SANDBOX_NETWORK=none on the command line was silently ignored.
+load_defaults() {
+    local file="$1" line key value
+    [[ -f "${file}" ]] || return 0
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        [[ "${line}" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+        key="${BASH_REMATCH[1]}"
+        value="${BASH_REMATCH[2]}"
+        value="${value%\"}"; value="${value#\"}"
+        [[ -z "${!key+x}" ]] && printf -v "${key}" '%s' "${value}" || true
+    done < "${file}"
+}
+load_defaults "${SCRIPT_DIR}/config-defaults.env"
 
 # Image configuration
 SANDBOX_IMAGE_NAME="${SANDBOX_IMAGE_NAME:-claude-code-sandbox}"
@@ -322,9 +333,30 @@ else
     RUN_ARGS+=("--user" "$(id -u):$(id -g)")
 fi
 
-# Add extra environment variables if specified
+# Add extra environment variables. [nightshift patch] KEY=VALUE,KEY2=VALUE2 as documented
+# (upstream passed the whole string as one variable).
 if [[ -n "${SANDBOX_ENV_EXTRA}" ]]; then
-    RUN_ARGS+=("-e" "${SANDBOX_ENV_EXTRA}")
+    IFS=',' read -r -a EXTRA_VARS <<< "${SANDBOX_ENV_EXTRA}"
+    for extra in "${EXTRA_VARS[@]}"; do
+        [[ -n "${extra}" ]] && RUN_ARGS+=("-e" "${extra}")
+    done
+fi
+
+# Hide secrets. [nightshift patch] Upstream mounts the project as is, .env included.
+# Mask secret-looking files with /dev/null; SANDBOX_EXPOSE_SECRETS=true turns this off.
+# Only a masking aid: secrets under other names still reach the container.
+if [[ "${SANDBOX_EXPOSE_SECRETS:-false}" != "true" ]]; then
+    while IFS= read -r -d '' secret; do
+        RUN_ARGS+=("-v" "/dev/null:/project/${secret#"${PROJECT_DIR}"/}:ro")
+        echo "==> Masked secret file: ${secret#"${PROJECT_DIR}"/}" >&2
+    done < <(find "${PROJECT_DIR}" -maxdepth 4 \( -name node_modules -o -name .git \) -prune -o \
+        -type f \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' \
+        -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name '.npmrc' -o -name '.netrc' \) \
+        ! -name '*.example' ! -name '*.pub' -print0)
+fi
+
+if [[ "${SANDBOX_NETWORK}" == "host" ]]; then
+    echo "WARNING: network mode 'host' = no network isolation (set SANDBOX_NETWORK=none)" >&2
 fi
 
 # Run container
