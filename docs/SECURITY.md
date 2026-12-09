@@ -120,7 +120,8 @@ docker info | grep "rootless"
 
 ### 1. Restrict Network Access
 
-**Default:** `--network=host` (full access)
+**Default:** `--network=host` (full access). The launch script prints a
+warning when this mode is used.
 
 **Restrictive:**
 ```bash
@@ -192,7 +193,7 @@ Current dropped capabilities: `SYS_ADMIN`, `NET_ADMIN`, `SYS_BOOT`, `SYS_MODULE`
 4. **Restrict network for sensitive projects** — especially if you don't want Claude Code to fetch arbitrary packages
 5. **Review generated code** — sandbox contains damage but doesn't prevent bad code generation
 6. **Use lock files** — `package-lock.json`, `poetry.lock`, etc. prevent supply chain surprises
-7. **Secrets management** — never pass secrets in environment; use host-level secret stores
+7. **Secrets management** — never pass secrets in environment; use host-level secret stores. The launch script hides common secret files (`.env`, `*.key`, SSH keys, ...) from the container by name; see [CONFIGURATION.md](CONFIGURATION.md#secret-files). Keep other secrets outside the project directory
 
 ## Reporting Security Issues
 

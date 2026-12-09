@@ -37,7 +37,11 @@ SANDBOX_READONLY=false
 SANDBOX_AUDIT_LOG=false
 
 # Custom environment variables to pass to container
+# Format: KEY1=VALUE1,KEY2=VALUE2
 SANDBOX_ENV_EXTRA=
+
+# Mount secret-looking files as they are (true/false)
+SANDBOX_EXPOSE_SECRETS=false
 ```
 
 ### `.claude-sandbox/run-claude-sandbox.sh`
@@ -71,7 +75,42 @@ RUNTIME=docker ./.claude-sandbox/run-claude-sandbox.sh
 SANDBOX_NETWORK=none ./.claude-sandbox/run-claude-sandbox.sh
 ```
 
-> **Known limitation:** Environment variables passed to `run-claude-sandbox.sh` are currently overridden by `config-defaults.env`. This is a known limitation. Workaround: use `.claude/settings.json` or pass values via the command directly.
+Values set in the environment take precedence over `config-defaults.env`.
+The file only fills in variables that are not set.
+
+### Extra Environment Variables
+
+`SANDBOX_ENV_EXTRA` takes a comma-separated list of `KEY=VALUE` pairs. Each
+pair is passed to the container as its own variable:
+
+```bash
+SANDBOX_ENV_EXTRA="PYTHON_VERSION=3.11,NO_PROXY=localhost" \
+  ./.claude-sandbox/run-claude-sandbox.sh
+```
+
+Values cannot contain commas.
+
+### Secret Files
+
+By default, files in the project that look like secrets are hidden from the
+container. Each one is replaced by an empty, read-only file (`/dev/null`):
+
+- `.env`, `.env.*` (except `*.example`)
+- `*.pem`, `*.key`
+- `id_rsa*`, `id_ed25519*` (except `*.pub`)
+- `.npmrc`, `.netrc`
+
+The search goes up to 4 directory levels deep and skips `.git` and
+`node_modules`. The script prints each masked path.
+
+This only matches file names. Secrets stored under other names are still
+visible inside the container.
+
+To mount these files as they are:
+
+```bash
+SANDBOX_EXPOSE_SECRETS=true ./.claude-sandbox/run-claude-sandbox.sh
+```
 
 ### Docker Sandbox Rebuild Configuration
 
@@ -245,7 +284,7 @@ Create a `/etc/hosts` allowlist inside the container:
 If your organization uses a proxy:
 
 ```bash
-SANDBOX_ENV_EXTRA="HTTP_PROXY=http://proxy.company.com:8080 HTTPS_PROXY=http://proxy.company.com:8080" \
+SANDBOX_ENV_EXTRA="HTTP_PROXY=http://proxy.company.com:8080,HTTPS_PROXY=http://proxy.company.com:8080" \
   ./.claude-sandbox/run-claude-sandbox.sh
 ```
 

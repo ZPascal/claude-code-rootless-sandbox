@@ -131,6 +131,7 @@ Fixes #42
    bash ./tests/test-isolation.sh
    bash ./tests/test-rootless.sh
    bash ./tests/test-permissions.sh
+   bash ./tests/test-config-overrides.sh
    ```
 
 2. **Manual testing:**
