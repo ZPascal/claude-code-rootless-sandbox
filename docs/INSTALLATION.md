@@ -125,6 +125,8 @@ cd /path/to/your/project
 
 macOS doesn't have native container support; you need a Linux VM.
 
+On Apple Silicon, the VM runs `linux/arm64`. The published images include an arm64 variant, so nothing runs emulated.
+
 ### Option 1: Docker Desktop (Easier)
 
 1. **Install [Docker Desktop for Mac](https://docs.docker.com/desktop/install/mac-install/)**
