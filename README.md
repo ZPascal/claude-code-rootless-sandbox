@@ -77,6 +77,9 @@ By default, the sandbox pulls pre-built images from GitHub Container Registry (G
 - `ghcr.io/zpascal/claude-code-sandbox:latest` — **Minimal** (recommended for most users)
 - `ghcr.io/zpascal/claude-code-sandbox:latest-extended` — **Extended** (Python, Node, Go, Rust included)
 
+Both are published for `linux/amd64` and `linux/arm64`, so they run natively on Apple Silicon and ARM
+servers. Docker and Podman pick the right one automatically. Releases before this change are amd64 only.
+
 **Using Specific Versions:**
 ```bash
 docker pull ghcr.io/zpascal/claude-code-sandbox:v1.0.0          # Minimal v1.0.0
