@@ -1,11 +1,9 @@
 name: Validate Docker Builds
 
 on:
+  # Every pull request, not only Dockerfile changes: these checks are required to merge
+  # into main, and a required check that never starts would block the pull request.
   pull_request:
-    paths:
-      - '.claude-sandbox/Dockerfile*'
-      - '.github/workflows/validate-docker-build.yml'
-      - '.github/workflows/build-docker-images.yml'
   push:
     branches:
       - main
